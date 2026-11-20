@@ -445,6 +445,8 @@ curl -X POST http://localhost:8084/api/v1/inventory/asset-definitions \
 
 ### Request Asset
 
+Asset requests and stock checks are tenant-scoped: a request, its callbacks and the stock count resolve against the caller's tenant, and another tenant's ids return 404.
+
 ```bash
 curl -X POST http://localhost:8084/api/v1/inventory/asset-requests \
   -H "Authorization: Bearer $TOKEN" \

@@ -47,6 +47,8 @@ public interface AssetCategoryRepository extends JpaRepository<AssetCategory, Lo
     List<AssetCategory> searchCategoriesForTenant(@Param("tenantId") String tenantId,
                                                   @Param("searchTerm") String searchTerm);
 
+    Optional<AssetCategory> findByIdAndTenantId(Long id, String tenantId);
+
     Optional<AssetCategory> findByTenantIdAndCode(String tenantId, String code);
 
     Optional<AssetCategory> findByTenantIdAndName(String tenantId, String name);
