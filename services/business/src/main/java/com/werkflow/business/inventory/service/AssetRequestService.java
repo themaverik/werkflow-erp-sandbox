@@ -1,5 +1,6 @@
 package com.werkflow.business.inventory.service;
 
+import com.werkflow.business.common.context.TenantContext;
 import com.werkflow.business.common.context.UserContext;
 import com.werkflow.business.inventory.dto.AssetRequestDto;
 import com.werkflow.business.inventory.dto.AssetRequestResponse;
@@ -31,10 +32,14 @@ public class AssetRequestService {
     private final AssetRequestRepository assetRequestRepository;
     private final AssetDefinitionRepository assetDefinitionRepository;
     private final AssetCategoryRepository assetCategoryRepository;
+    private final TenantContext tenantContext;
 
     @Transactional
     public AssetRequestResponse createRequest(AssetRequestDto dto) {
+        String tenantId = tenantContext.getTenantId();
+        requireOwnedReferences(dto, tenantId);
         AssetRequest request = AssetRequest.builder()
+            .tenantId(tenantId)
             .requesterUserId(dto.getRequesterUserId())
             .requesterName(dto.getRequesterName())
             .requesterEmail(dto.getRequesterEmail())
@@ -59,7 +64,7 @@ public class AssetRequestService {
     }
 
     public Page<AssetRequestResponse> getRequestsByUser(String userId, Pageable pageable) {
-        return assetRequestRepository.findByRequesterUserId(userId, pageable).map(this::toResponse);
+        return assetRequestRepository.findByTenantIdAndRequesterUserId(tenantContext.getTenantId(), userId, pageable).map(this::toResponse);
     }
 
     @Transactional
@@ -71,7 +76,7 @@ public class AssetRequestService {
 
     @Transactional
     public AssetRequestResponse approveRequest(String processInstanceId, String approvedByUserId) {
-        AssetRequest req = assetRequestRepository.findByProcessInstanceId(processInstanceId)
+        AssetRequest req = assetRequestRepository.findByTenantIdAndProcessInstanceId(tenantContext.getTenantId(), processInstanceId)
             .orElseThrow(() -> new EntityNotFoundException("Request not found for process: " + processInstanceId));
         req.setStatus(AssetRequestStatus.APPROVED);
         req.setApprovedByUserId(approvedByUserId);
@@ -80,7 +85,7 @@ public class AssetRequestService {
 
     @Transactional
     public AssetRequestResponse rejectRequest(String processInstanceId, String approvedByUserId, String reason) {
-        AssetRequest req = assetRequestRepository.findByProcessInstanceId(processInstanceId)
+        AssetRequest req = assetRequestRepository.findByTenantIdAndProcessInstanceId(tenantContext.getTenantId(), processInstanceId)
             .orElseThrow(() -> new EntityNotFoundException("Request not found for process: " + processInstanceId));
         req.setStatus(AssetRequestStatus.REJECTED);
         req.setApprovedByUserId(approvedByUserId);
@@ -90,7 +95,7 @@ public class AssetRequestService {
 
     @Transactional
     public AssetRequestResponse initiateProcurement(String processInstanceId) {
-        AssetRequest req = assetRequestRepository.findByProcessInstanceId(processInstanceId)
+        AssetRequest req = assetRequestRepository.findByTenantIdAndProcessInstanceId(tenantContext.getTenantId(), processInstanceId)
             .orElseThrow(() -> new EntityNotFoundException("Request not found for process: " + processInstanceId));
         req.setStatus(AssetRequestStatus.PROCUREMENT_INITIATED);
         return toResponse(assetRequestRepository.save(req));
@@ -101,7 +106,7 @@ public class AssetRequestService {
         String custodianDeptCode = null;
         String custodianGroupName = null;
         if (req.getAssetCategoryId() != null) {
-            AssetCategory category = assetCategoryRepository.findById(req.getAssetCategoryId()).orElse(null);
+            AssetCategory category = assetCategoryRepository.findByIdAndTenantId(req.getAssetCategoryId(), req.getTenantId()).orElse(null);
             if (category != null) {
                 custodianDeptCode = category.getCustodianDeptCode();
                 custodianGroupName = category.getResponsibleGroup();
@@ -126,19 +131,32 @@ public class AssetRequestService {
     }
 
     private AssetRequest findOrThrow(Long id) {
-        return assetRequestRepository.findById(id)
+        return assetRequestRepository.findByIdAndTenantId(id, tenantContext.getTenantId())
             .orElseThrow(() -> new EntityNotFoundException("AssetRequest not found: " + id));
+    }
+
+    private void requireOwnedReferences(AssetRequestDto dto, String tenantId) {
+        if (dto.getAssetDefinitionId() != null) {
+            assetDefinitionRepository.findByIdAndTenantId(dto.getAssetDefinitionId(), tenantId)
+                .orElseThrow(() -> new EntityNotFoundException(
+                    "Asset definition not found: " + dto.getAssetDefinitionId()));
+        }
+        if (dto.getAssetCategoryId() != null) {
+            assetCategoryRepository.findByIdAndTenantId(dto.getAssetCategoryId(), tenantId)
+                .orElseThrow(() -> new EntityNotFoundException(
+                    "Asset category not found: " + dto.getAssetCategoryId()));
+        }
     }
 
     private AssetRequestResponse toResponse(AssetRequest req) {
         String assetName = null;
         String categoryName = null;
         if (req.getAssetDefinitionId() != null) {
-            assetName = assetDefinitionRepository.findById(req.getAssetDefinitionId())
+            assetName = assetDefinitionRepository.findByIdAndTenantId(req.getAssetDefinitionId(), req.getTenantId())
                 .map(AssetDefinition::getName).orElse(null);
         }
         if (req.getAssetCategoryId() != null) {
-            categoryName = assetCategoryRepository.findById(req.getAssetCategoryId())
+            categoryName = assetCategoryRepository.findByIdAndTenantId(req.getAssetCategoryId(), req.getTenantId())
                 .map(AssetCategory::getName).orElse(null);
         }
         AssetRequestResponse response = AssetRequestResponse.builder()

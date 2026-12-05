@@ -44,6 +44,8 @@ public interface AssetDefinitionRepository extends JpaRepository<AssetDefinition
     List<AssetDefinition> searchDefinitionsForTenant(@Param("tenantId") String tenantId,
                                                      @Param("searchTerm") String searchTerm);
 
+    Optional<AssetDefinition> findByIdAndTenantId(Long id, String tenantId);
+
     Optional<AssetDefinition> findByTenantIdAndSku(String tenantId, String sku);
 
     // Legacy unscoped methods

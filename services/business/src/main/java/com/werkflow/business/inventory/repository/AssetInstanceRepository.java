@@ -106,6 +106,8 @@ public interface AssetInstanceRepository extends JpaRepository<AssetInstance, Lo
     @Deprecated(forRemoval = false, since = "1.0.0")
     long countByStatus(String status);
 
+    long countByAssetDefinitionIdAndTenantIdAndStatus(Long assetDefinitionId, String tenantId, String status);
+
     @Deprecated(forRemoval = false, since = "1.0.0")
     long countByAssetDefinitionIdAndStatus(Long assetDefinitionId, String status);
 

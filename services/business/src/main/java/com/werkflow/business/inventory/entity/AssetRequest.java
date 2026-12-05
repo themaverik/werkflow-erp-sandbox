@@ -24,6 +24,9 @@ public class AssetRequest {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "tenant_id", nullable = false, length = 255)
+    private String tenantId;
+
     @Column(name = "process_instance_id", unique = true, length = 255)
     private String processInstanceId;
 

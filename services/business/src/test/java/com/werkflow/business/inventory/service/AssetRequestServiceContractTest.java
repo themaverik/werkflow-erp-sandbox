@@ -1,9 +1,12 @@
 package com.werkflow.business.inventory.service;
 
+import com.werkflow.business.common.context.TenantContext;
 import com.werkflow.business.common.context.UserContext;
 import com.werkflow.business.hr.entity.OfficeLocation;
 import com.werkflow.business.inventory.dto.AssetRequestDto;
 import com.werkflow.business.inventory.dto.AssetRequestResponse;
+import com.werkflow.business.inventory.entity.AssetCategory;
+import com.werkflow.business.inventory.entity.AssetDefinition;
 import com.werkflow.business.inventory.entity.AssetRequest;
 import com.werkflow.business.inventory.entity.AssetRequestStatus;
 import com.werkflow.business.inventory.repository.AssetCategoryRepository;
@@ -36,6 +39,9 @@ class AssetRequestServiceContractTest {
     @Mock
     private AssetCategoryRepository assetCategoryRepository;
 
+    @Mock
+    private TenantContext tenantContext;
+
     private AssetRequestService service;
 
     @BeforeEach
@@ -44,8 +50,10 @@ class AssetRequestServiceContractTest {
         service = new AssetRequestService(
             assetRequestRepository,
             assetDefinitionRepository,
-            assetCategoryRepository
+            assetCategoryRepository,
+            tenantContext
         );
+        when(tenantContext.getTenantId()).thenReturn("t1");
     }
 
     @Test
@@ -80,6 +88,8 @@ class AssetRequestServiceContractTest {
             .status(AssetRequestStatus.PENDING) // default
             .build();
 
+        when(assetDefinitionRepository.findByIdAndTenantId(1L, "t1")).thenReturn(Optional.of(new AssetDefinition()));
+        when(assetCategoryRepository.findByIdAndTenantId(1L, "t1")).thenReturn(Optional.of(new AssetCategory()));
         when(assetRequestRepository.save(any(AssetRequest.class))).thenReturn(savedRequest);
 
         // Act
@@ -116,7 +126,7 @@ class AssetRequestServiceContractTest {
             .officeLocation(OfficeLocation.BANGALORE_IN)
             .build();
 
-        when(assetRequestRepository.findByProcessInstanceId(processInstanceId))
+        when(assetRequestRepository.findByTenantIdAndProcessInstanceId("t1", processInstanceId))
             .thenReturn(Optional.of(existingRequest));
         when(assetRequestRepository.save(any(AssetRequest.class))).thenReturn(approvedRequest);
 
@@ -154,7 +164,7 @@ class AssetRequestServiceContractTest {
             .officeLocation(OfficeLocation.SEATTLE_US)
             .build();
 
-        when(assetRequestRepository.findByProcessInstanceId(processInstanceId))
+        when(assetRequestRepository.findByTenantIdAndProcessInstanceId("t1", processInstanceId))
             .thenReturn(Optional.of(existingRequest));
         when(assetRequestRepository.save(any(AssetRequest.class))).thenReturn(rejectedRequest);
 
@@ -171,7 +181,7 @@ class AssetRequestServiceContractTest {
     @DisplayName("Contract: Get non-existent request throws EntityNotFoundException")
     void testGetNonExistentRequestThrows() {
         // Arrange: request doesn't exist
-        when(assetRequestRepository.findById(999L)).thenReturn(Optional.empty());
+        when(assetRequestRepository.findByIdAndTenantId(999L, "t1")).thenReturn(Optional.empty());
 
         // Act & Assert: contract is "non-existent throws error"
         EntityNotFoundException exception = assertThrows(
@@ -204,7 +214,7 @@ class AssetRequestServiceContractTest {
             .officeLocation(OfficeLocation.SEATTLE_US)
             .build();
 
-        when(assetRequestRepository.findById(requestId)).thenReturn(Optional.of(existingRequest));
+        when(assetRequestRepository.findByIdAndTenantId(requestId, "t1")).thenReturn(Optional.of(existingRequest));
         when(assetRequestRepository.save(any(AssetRequest.class))).thenReturn(updatedRequest);
 
         // Act
@@ -236,7 +246,7 @@ class AssetRequestServiceContractTest {
             .officeLocation(OfficeLocation.BANGALORE_IN)
             .build();
 
-        when(assetRequestRepository.findByProcessInstanceId(processInstanceId))
+        when(assetRequestRepository.findByTenantIdAndProcessInstanceId("t1", processInstanceId))
             .thenReturn(Optional.of(approvedRequest));
         when(assetRequestRepository.save(any(AssetRequest.class))).thenReturn(procurementRequest);
 
